@@ -1,0 +1,10 @@
+# Live Market Data
+
+- Port: `MarketDataProvider`; adapter and mode: unavailable, pending vendor approval.
+- Access needed: written vendor approval and credentials for the chosen provider. No vendor has been selected. Do not scrape exchange quote pages or reverse-engineer browser endpoints.
+- Endpoint and authentication: not configured; vendor-specific endpoint and auth mapping belongs in its adapter.
+- License and terms: confirm display, retention, and redistribution rights before enablement. NSE identifies real-time feeds as paid and provides them directly or through authorized vendors; its website terms prohibit automated collection and redistribution without written permission. BSE website quote pages are visible, but an app/API redistribution grant for those endpoints has not been verified. No open-source library grants underlying real-time data rights.
+- Schema mapping: normalize quotes, OHLC, and option-chain values with units, timezone, source, mode, and as-of metadata.
+- Sample fixture location: normalized quote payload in `PORT_FIXTURES["MarketDataProvider"]` and monthly history in `services/api/history.py`; both are synthetic, not vendor data.
+- Candidate for US external display: Twelve Data business Venture advertises external display and real-time US stocks from $149/month, with separately listed US-equity distribution/white-label entitlements that require confirmation. Alpha Vantage documents exchange-licensed real-time and 15-minute-delayed US data; commercial use requires sales onboarding. Neither provider is selected.
+- Enable checklist: select the vendor and obtain written app-display/redistribution rights; implement the vendor adapter; pass contract tests; document license and limits; add permitted fixtures; enable in staging; run evals and live smoke tests; then roll out gradually. See [the provider licensing gate](provider-licensing-gate.md) and [the enabling runbook](../runbooks/enabling-real-sources.md).

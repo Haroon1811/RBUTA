@@ -1,0 +1,53 @@
+phase_1:
+  minimum_case_pass_rate: 1.0
+  required_categories:
+    - citations
+    - guardrails
+    - hindi_english
+    - data_validation
+    - calculator
+    - backtest
+    - integration_contract
+    - corporate_actions
+    - history
+    - data_quality
+    - adapter_rate_limit
+phase_2:
+  minimum_case_pass_rate: 1.0
+  required_categories:
+    - manual_document_citation
+    - rights_guardrail
+    - manual_transcript_port
+    - url_pending_access
+    - untrusted_text
+    - retrieval_fallback
+    - shared_cross_corpus_search
+    - hybrid_search
+    - queue_idempotency
+    - starter_sample_catalog
+phase_3:
+  minimum_case_pass_rate: 1.0
+  required_categories:
+    - computed_metrics_cited
+    - rag_context_cited_untrusted
+    - low_evidence_refusal
+    - stale_data_not_published
+    - sample_data_publish_guardrail
+    - eval_gate_blocks_publish
+    - unavailable_flows_not_fabricated
+    - recent_news_provenance
+    - news_market_association
+    - unavailable_news_not_fabricated
+    - unsafe_claim_rejected
+    - invalid_data_blocks_report
+phase_5:
+  minimum_case_pass_rate: 1.0
+  required_categories:
+    - calculator
+    - starter_allocations
+    - portfolio_budget
+    - synthetic_indicators
+    - scenario_replay
+    - paper_isolation
+    - challenge_privacy
+    - charge_assumptions

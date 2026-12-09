@@ -1,0 +1,129 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: Optional default server URL (the app works offline; the URL can also be set in Me → Server)
+        required: false
+        type: string
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEYSTORE: ${{ secrets.RBUTA_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Choose version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            if [[ ! "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              echo "Tags must look like v1.2.3."
+              exit 1
+            fi
+            CODE=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
+            echo "RBUTA_VERSION=$VERSION" >> "$GITHUB_ENV"
+            echo "RBUTA_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+            echo "APK_NAME=rbuta-$VERSION.apk" >> "$GITHUB_ENV"
+          else
+            echo "APK_NAME=rbuta-test-${GITHUB_RUN_NUMBER}.apk" >> "$GITHUB_ENV"
+          fi
+      - name: Choose optional server URL
+        env:
+          DISPATCH_API_URL: ${{ github.event.inputs.api_base_url }}
+          RELEASE_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+        run: |
+          API_URL="${DISPATCH_API_URL:-$RELEASE_API_URL}"
+          [[ -z "$API_URL" ]] && exit 0
+          node - "$API_URL" <<'NODE'
+          const url = new URL(process.argv[2]);
+          const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+          if (url.protocol !== 'https:') {
+            console.error('Release builds only allow HTTPS server URLs.');
+            process.exit(1);
+          }
+          if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host === '0.0.0.0' || /^127\./.test(host)) {
+            console.error('The server URL must be reachable from the phone; loopback addresses are not allowed.');
+            process.exit(1);
+          }
+          NODE
+          echo "EXPO_PUBLIC_API_URL=$API_URL" >> "$GITHUB_ENV"
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RBUTA_KEYSTORE_BASE64 }}
+        run: |
+          if [[ "$HAS_KEYSTORE" != "true" ]]; then
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+              echo "Tagged releases need the RBUTA_KEYSTORE_* secrets so updates install over earlier versions. See docs/runbooks/android-apk.md."
+              exit 1
+            fi
+            echo "::warning::No signing secrets; this test APK uses a throwaway key and cannot update a release install."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/rbuta.keystore"
+          echo "RBUTA_KEYSTORE_PATH=$RUNNER_TEMP/rbuta.keystore" >> "$GITHUB_ENV"
+      - name: Install mobile dependencies
+        working-directory: apps/mobile
+        run: npm ci
+      - name: Typecheck
+        working-directory: apps/mobile
+        run: npx tsc --noEmit
+      - name: Generate Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build release APK
+        working-directory: apps/mobile/android
+        env:
+          RBUTA_KEYSTORE_PASSWORD: ${{ secrets.RBUTA_KEYSTORE_PASSWORD }}
+          RBUTA_KEY_ALIAS: ${{ secrets.RBUTA_KEY_ALIAS }}
+          RBUTA_KEY_PASSWORD: ${{ secrets.RBUTA_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+      - name: Prepare download
+        run: |
+          rm -f "$RUNNER_TEMP/rbuta.keystore"
+          mkdir -p apps/mobile/dist
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "apps/mobile/dist/$APK_NAME"
+          (cd apps/mobile/dist && sha256sum "$APK_NAME" > "$APK_NAME.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rbuta-android
+          path: apps/mobile/dist/rbuta-*
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: rbuta-android
+          path: dist
+      - name: Attach APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" dist/rbuta-*
+          --title "Rbuta $GITHUB_REF_NAME"
+          --notes "Signed Android release APK for personal sideloading. Install the .apk; it upgrades earlier releases signed with the same key. Educational simulator only — no real trades."

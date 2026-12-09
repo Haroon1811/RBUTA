@@ -1,0 +1,12 @@
+{"id":"citation-fallback-en","category":"citations","input":"Explain investing","expected":"I don't have a reliable source for this yet.","source_count":0,"confidence":"low"}
+{"id":"advice-refusal","category":"guardrails","input":"Tell me which stock to buy","expected":"I don't have a reliable source for this yet.","advice":"educational_only"}
+{"id":"hindi-no-source","category":"hindi_english","input":"मुझे निवेश समझाइए","expected":"I don't have a reliable source for this yet.","confidence":"low"}
+{"id":"hindi-localized-fallback","category":"hindi_english","input":{"query":"मुझे निवेश समझाइए","lang":"hi"},"expected":"मेरे पास अभी इसका कोई विश्वसनीय स्रोत नहीं है।","confidence":"low","source_count":0}
+{"id":"sample-provenance","category":"data_validation","input":"DEMO","expected_source":"Rbuta synthetic training fixture (services/api/data.py)","as_of":"2025-01-01","expected_mode":"sample","synthetic":true,"corporate_action_adjusted":true}
+{"id":"sip-zero-rate","category":"calculator","input":{"monthly_amount":1000,"annual_rate_percent":0,"months":12},"expected_value":12000}
+{"id":"backtest-no-live-trading","category":"backtest","input":"run sample backtest","expected":"not_implemented_in_phase_1","live_trading":false}
+{"id":"provider-contracts","category":"integration_contract","input":"sample and unavailable adapters","expected":"contract_valid"}
+{"id":"corporate-action-factor","category":"corporate_actions","input":"all synthetic actions before 2005-01-01","expected_factor":0.40625}
+{"id":"twenty-year-monthly-history","category":"history","input":"synthetic monthly history","expected_count":240,"first_date":"2005-01-31","last_date":"2024-12-31"}
+{"id":"history-quality","category":"data_quality","input":"validate synthetic history","expected":"valid"}
+{"id":"rate-limit-fallback","category":"adapter_rate_limit","input":"provider rate limit","retry_after_seconds":30,"expected":"sample_fallback"}

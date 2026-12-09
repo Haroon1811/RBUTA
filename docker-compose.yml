@@ -1,0 +1,46 @@
+services:
+  api:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      HOME: /tmp
+      TMPDIR: /tmp
+      RBUTA_LIBRARY_DB: /data/rbuta.sqlite3
+      RBUTA_AUTH_DB: /data/rbuta.sqlite3
+      RBUTA_RESEARCH_DB: /data/rbuta.sqlite3
+      RBUTA_LIBRARY_ADMIN_TOKEN: ${RBUTA_LIBRARY_ADMIN_TOKEN:-}
+      RBUTA_LIBRARY_SEED_SAMPLE: ${RBUTA_LIBRARY_SEED_SAMPLE:-true}
+      RBUTA_PRIVACY_NOTICE_VERSION: ${RBUTA_PRIVACY_NOTICE_VERSION:-1}
+      RBUTA_MARKET_DATA_MODE: ${RBUTA_MARKET_DATA_MODE:-sample}
+      RBUTA_LIVE_DATA_ENABLED: ${RBUTA_LIVE_DATA_ENABLED:-false}
+      RBUTA_MARKET_DATA_LICENSE_CONFIRMED: ${RBUTA_MARKET_DATA_LICENSE_CONFIRMED:-false}
+      RBUTA_REQUIRE_RECENT_NEWS: ${RBUTA_REQUIRE_RECENT_NEWS:-true}
+      RBUTA_ALLOW_SAMPLE_RESEARCH: ${RBUTA_ALLOW_SAMPLE_RESEARCH:-false}
+      RBUTA_RESEARCH_EVALS_PASSED: ${RBUTA_RESEARCH_EVALS_PASSED:-false}
+    volumes:
+      - rbuta_data:/data
+      - rbuta_backups:/backups
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2).read()"
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  rbuta_data:
+  rbuta_backups:

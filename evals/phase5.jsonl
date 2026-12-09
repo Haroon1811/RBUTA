@@ -1,0 +1,9 @@
+{"id":"build-sip-zero-rate","category":"calculator","tool":"sip","input":{"monthly_amount":1000,"annual_rate_percent":0,"months":12},"expected":12000}
+{"id":"build-goal-zero-rate","category":"calculator","tool":"goal","input":{"goal_amount":12000,"annual_rate_percent":0,"months":12},"expected":1000}
+{"id":"starter-allocation-totals","category":"starter_allocations","expected_count":3,"expected_weight_percent":100}
+{"id":"portfolio-budget-conservation","category":"portfolio_budget","portfolio_id":"balanced-mix","amount":100000,"expected_amount":100000}
+{"id":"synthetic-indicator-provenance","category":"synthetic_indicators","expected_mode":"sample","expected_points":24}
+{"id":"synthetic-monthly-replay","category":"scenario_replay","amount":1000,"start":"2005-01-01","end":"2005-12-31","strategy":"monthly","expected_invested":12000,"expected_observations":12}
+{"id":"paper-account-isolation","category":"paper_isolation","initial_virtual_cash":100000,"buy_quantity":2,"other_account_cash":100000}
+{"id":"private-learning-challenges","category":"challenge_privacy","challenge_id":"risk-checklist"}
+{"id":"user-entered-charge-assumptions","category":"charge_assumptions","trade_value":10000,"brokerage_percent":0.1,"exchange_percent":0.01,"stamp_percent":0.02,"transaction_tax_percent":0.1,"gst_percent":18}

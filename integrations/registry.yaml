@@ -1,0 +1,151 @@
+sources:
+  - name: rbuta-synthetic-market-history
+    port: MarketDataProvider
+    adapter: fixture
+    mode: sample
+    status: active
+    owner: rbuta-data
+    license: generated synthetic training data
+    rate_limits: none
+    fallback_chain: [unavailable]
+    last_health_check: null
+  - name: market-data-live
+    port: MarketDataProvider
+    adapter: unavailable
+    mode: unavailable
+    status: pending-access
+    owner: rbuta-data
+    license: requires vendor approval
+    rate_limits: provider-specific, not configured
+    fallback_chain: [rbuta-synthetic-market-history, unavailable]
+    last_health_check: null
+  - name: nse-bse-eod
+    port: EndOfDayDataSource
+    adapter: unavailable
+    mode: unavailable
+    status: pending-access
+    owner: rbuta-data
+    license: requires exchange approval
+    rate_limits: not configured
+    fallback_chain: [port-fixture, unavailable]
+    last_health_check: null
+  - name: amfi-nav
+    port: MutualFundSource
+    adapter: unavailable
+    mode: unavailable
+    status: pending-access
+    owner: rbuta-data
+    license: source terms review required
+    rate_limits: not configured
+    fallback_chain: [port-fixture, unavailable]
+    last_health_check: null
+  - name: rbi-ccil-fbil-rates
+    port: RatesSource
+    adapter: unavailable
+    mode: unavailable
+    status: pending-access
+    owner: rbuta-data
+    license: source terms review required
+    rate_limits: not configured
+    fallback_chain: [port-fixture, unavailable]
+    last_health_check: null
+  - name: official-documents
+    port: DocumentSource
+    adapter: unavailable
+    mode: unavailable
+    status: pending-access
+    owner: rbuta-content
+    license: per-document review required
+    rate_limits: not configured
+    fallback_chain: [port-fixture, unavailable]
+    last_health_check: null
+  - name: licensed-transcripts
+    port: TranscriptSource
+    adapter: unavailable
+    mode: unavailable
+    status: pending-access
+    owner: rbuta-content
+    license: transcript rights required
+    rate_limits: not configured
+    fallback_chain: [port-fixture, unavailable]
+    last_health_check: null
+  - name: licensed-news
+    port: NewsSource
+    adapter: unavailable
+    mode: unavailable
+    status: pending-access
+    owner: rbuta-content
+    license: publisher agreement required
+    rate_limits: not configured
+    fallback_chain: [port-fixture, unavailable]
+    last_health_check: null
+  - name: llm-provider
+    port: LLMProvider
+    adapter: unavailable
+    mode: unavailable
+    status: pending-access
+    owner: rbuta-ai
+    license: provider and content terms review required
+    rate_limits: not configured
+    fallback_chain: [port-fixture, unavailable]
+    last_health_check: null
+  - name: embedding-provider
+    port: EmbeddingProvider
+    adapter: unavailable
+    mode: unavailable
+    status: pending-access
+    owner: rbuta-ai
+    license: provider terms review required
+    rate_limits: not configured
+    fallback_chain: [port-fixture, unavailable]
+    last_health_check: null
+  - name: rbuta-hash-embedding
+    port: EmbeddingProvider
+    adapter: fixture
+    mode: sample
+    status: active
+    owner: rbuta-ai
+    license: local deterministic feature hashing; not a semantic embedding model
+    rate_limits: none
+    fallback_chain: [unavailable]
+    last_health_check: null
+  - name: speech-provider
+    port: SpeechProvider
+    adapter: unavailable
+    mode: unavailable
+    status: pending-access
+    owner: rbuta-mobile
+    license: provider terms review required
+    rate_limits: not configured
+    fallback_chain: [port-fixture, unavailable]
+    last_health_check: null
+  - name: push-provider
+    port: PushProvider
+    adapter: unavailable
+    mode: unavailable
+    status: pending-access
+    owner: rbuta-mobile
+    license: provider terms review required
+    rate_limits: not configured
+    fallback_chain: [port-fixture, unavailable]
+    last_health_check: null
+  - name: manual-document-library
+    port: DocumentSource
+    adapter: manual
+    mode: live
+    status: active
+    owner: rbuta-content
+    license: rights attestation and license metadata required
+    rate_limits: local admin upload limits; 10 MB per file
+    fallback_chain: [port-fixture, unavailable]
+    last_health_check: null
+  - name: manual-transcript-library
+    port: TranscriptSource
+    adapter: manual
+    mode: live
+    status: active
+    owner: rbuta-content
+    license: transcript rights attestation and license metadata required
+    rate_limits: local admin upload limits; 10 MB per file
+    fallback_chain: [port-fixture, unavailable]
+    last_health_check: null

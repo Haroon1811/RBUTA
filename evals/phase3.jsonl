@@ -1,0 +1,12 @@
+{"id":"research-metrics-cited","category":"computed_metrics_cited","seed_library":true,"fresh_data":true,"allow_sample":true,"evals_passed":true}
+{"id":"research-rag-context","category":"rag_context_cited_untrusted","seed_library":true}
+{"id":"research-low-evidence","category":"low_evidence_refusal","seed_library":false,"fresh_data":true,"allow_sample":true,"evals_passed":true}
+{"id":"research-stale-data","category":"stale_data_not_published","seed_library":true}
+{"id":"research-sample-gate","category":"sample_data_publish_guardrail","seed_library":true,"fresh_data":true,"allow_sample":false,"evals_passed":true}
+{"id":"research-eval-gate","category":"eval_gate_blocks_publish","seed_library":true,"fresh_data":true,"allow_sample":true,"evals_passed":false}
+{"id":"research-unavailable-flows","category":"unavailable_flows_not_fabricated","seed_library":true}
+{"id":"research-recent-news-provenance","category":"recent_news_provenance","seed_library":true,"news_months":12}
+{"id":"research-news-market-association","category":"news_market_association","seed_library":true,"news_months":12}
+{"id":"research-unavailable-news","category":"unavailable_news_not_fabricated","seed_library":true}
+{"id":"research-advice-guardrail","category":"unsafe_claim_rejected","seed_library":true}
+{"id":"research-invalid-data","category":"invalid_data_blocks_report","seed_library":true,"invalid_data":true}

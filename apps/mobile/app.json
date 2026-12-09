@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "Rbuta",
+    "slug": "rbuta",
+    "scheme": "rbuta",
+    "description": "Learn markets and practise trading with a simulator. Educational only.",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#f4f7f3",
+    "android": {
+      "package": "com.rbuta.mobile",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#18342d"
+      },
+      "permissions": [],
+      "allowBackup": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#18342d"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": false,
+            "enableProguardInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ],
+      "./plugins/withReleaseSigning"
+    ],
+    "experiments": { "typedRoutes": true },
+    "web": { "bundler": "metro", "favicon": "./assets/favicon.png" }
+  }
+}
