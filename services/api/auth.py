@@ -130,6 +130,17 @@ class AccountRepository:
             ).fetchone()
         return self._public_account(row) if row else None
 
+    def accept_privacy_notice(self, account_id: str, notice_version: str) -> dict[str, Any] | None:
+        with self._lock, self._connection:
+            cursor = self._connection.execute(
+                """UPDATE accounts SET privacy_notice_version = ?, privacy_notice_accepted_at = ?
+                   WHERE id = ?""",
+                (notice_version, _iso(_now()), account_id),
+            )
+            if not cursor.rowcount:
+                return None
+        return self.get_account(account_id)
+
     def login(self, email: str, password: str) -> tuple[str, str, dict[str, Any]]:
         normalized_email = email.strip().casefold()
         with self._lock:

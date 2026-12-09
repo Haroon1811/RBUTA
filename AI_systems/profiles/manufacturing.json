@@ -1,0 +1,25 @@
+{
+  "name": "manufacturing",
+  "chunk_size": 1100,
+  "chunk_overlap": 160,
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "embedding_revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "generation_model": "google/flan-t5-small",
+  "generation_revision": "0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab",
+  "generation_max_new_tokens": 128,
+  "top_k": 5,
+  "graph_facts": "data/knowledge_base/manufacturing_graph_facts.json",
+  "evaluation_dataset": "data/evaluation/manufacturing_eval.json",
+  "domain_instruction": "Preserve equipment identifiers, site names, units, revision numbers, and safety qualifications exactly as stated. Do not infer maintenance or safety steps that are absent from the evidence.",
+  "required_metadata": ["site", "document_type", "revision", "access_groups"],
+  "adapter_modules": [],
+  "filterable_metadata_fields": ["site", "equipment_id", "document_type", "revision"],
+  "allowed_entity_types": ["equipment", "component", "process", "hazard", "site"],
+  "allowed_predicates": ["located_at", "part_of", "requires_shutdown", "has_hazard", "maintained_by"],
+  "enforce_acl": true,
+  "evaluation_gates": {
+    "mean_source_recall": 0.85,
+    "citation_validation_rate": 1.0,
+    "abstention_accuracy": 1.0
+  }
+}

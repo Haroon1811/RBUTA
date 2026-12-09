@@ -318,6 +318,17 @@ export async function fetchPrivacyNotice(): Promise<PrivacyNotice> {
   return (await response.json()) as PrivacyNotice;
 }
 
+export async function acceptPrivacyNotice(token: string, version: string): Promise<Account> {
+  const response = await fetch(`${apiBase}/v1/auth/privacy-notice`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ privacy_notice_version: version, privacy_notice_accepted: true }),
+  });
+  if (!response.ok) throw new Error('Privacy notice acceptance failed');
+  const result = (await response.json()) as { account: Account };
+  return result.account;
+}
+
 export async function registerLearner(
   email: string,
   password: string,

@@ -8,6 +8,12 @@ __pycache__
 node_modules
 apps/mobile/node_modules
 data
+AI_systems/venv
+AI_systems/.venv
+AI_systems/__pycache__
+AI_systems/data/chroma_db
+AI_systems/data/evaluation/results
+AI_systems/data/knowledge.sqlite3*
 *.sqlite
 *.sqlite3
 *.sqlite-shm

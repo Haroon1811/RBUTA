@@ -1,0 +1,3 @@
+# Example Knowledge Note
+
+A retrieval-augmented generation system (RAG) retrieves relevant passages from a knowledge base and provides them to a language model when answering a question. During ingestion, source documents are parsed, divided into overlapping chunks, converted into embeddings, and stored in a vector database. At query time, the question is embedded, similar chunks are retrieved, and the language model uses those chunks as context for its answer.

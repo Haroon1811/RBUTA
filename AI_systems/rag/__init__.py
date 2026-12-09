@@ -1,0 +1,1 @@
+"""A small, local-first retrieval-augmented generation example."""

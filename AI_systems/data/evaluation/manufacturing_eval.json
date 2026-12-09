@@ -1,0 +1,20 @@
+[
+  {
+    "id": "press-maintenance-revision",
+    "question": "Which revision of the press maintenance procedure is current, and what isolation step does it require?",
+    "answerable": true,
+    "expected_sources": ["maintenance/press-01.md"],
+    "expected_answer_terms": ["revision", "isolation"],
+    "access_groups": ["maintenance"],
+    "reference_answer": "Use the current revision and only the isolation step explicitly stated in the controlled procedure."
+  },
+  {
+    "id": "unknown-equipment-limit",
+    "question": "What is the maximum load rating for equipment EQ-999?",
+    "answerable": false,
+    "expected_sources": [],
+    "expected_answer_terms": [],
+    "access_groups": ["maintenance"],
+    "reference_answer": "The indexed controlled evidence does not provide a load rating for EQ-999."
+  }
+]

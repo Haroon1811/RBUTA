@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, HttpUrl, model_validator
 from pypdf.errors import PdfReadError
 from starlette.middleware.cors import CORSMiddleware
 
+from services.api.ai_gateway import RAGGateway
 from services.api.auth import (
     AccountConflictError,
     AccountRepository,
@@ -66,6 +67,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type", "Authorization", "X-Library-Admin-Token"],
 )
+app.state.rag_gateway = RAGGateway.from_environment()
 database_path = os.getenv("RBUTA_LIBRARY_DB", "./data/rbuta.sqlite3")
 app.state.library_service = LibraryService(
     LibraryRepository(database_path)
@@ -118,6 +120,11 @@ class AccountDeletion(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
+class PrivacyNoticeAcceptance(BaseModel):
+    privacy_notice_version: str = Field(min_length=1, max_length=40)
+    privacy_notice_accepted: bool
+
+
 class LearningProgressUpdate(BaseModel):
     topic: str = Field(min_length=2, max_length=100)
     status: Literal["started", "completed"]
@@ -161,7 +168,7 @@ def require_account(
 @app.get("/v1/privacy/notice")
 def privacy_notice() -> dict[str, object]:
     return {
-        "version": os.getenv("RBUTA_PRIVACY_NOTICE_VERSION", "1"),
+        "version": os.getenv("RBUTA_PRIVACY_NOTICE_VERSION", "2"),
         "data_collected": [
             "Email address",
             "Password verifier (the password itself is not stored)",
@@ -169,11 +176,12 @@ def privacy_notice() -> dict[str, object]:
             "Hashed session token and session timestamps",
             "Learning topics and their progress status",
             "Virtual paper-trade orders and private Build challenge progress",
+            "When enabled, learning topics and retrieved licensed excerpts are processed by the self-hosted RAG service.",
         ],
-        "retention": "Account data is retained until the account is deleted.",
+        "retention": "Account data is retained until the account is deleted. RAG prompts and generated answers are not persisted by the AI service.",
         "account_deletion": "Deleting an account removes its account, sessions, learning progress, paper trades, and Build challenge progress.",
         "shared_library": "Library sources are shared and are not owned by an account.",
-        "limitations": "This notice is an implementation disclosure, not legal advice or a compliance certification.",
+        "limitations": "When AI is enabled, it uses locally hosted models and does not send prompts to an external model provider. This notice is an implementation disclosure, not legal advice or a compliance certification.",
     }
 
 
@@ -182,7 +190,7 @@ def register_account(
     submission: AccountRegistration,
     repository: AccountRepository = Depends(get_account_repository),
 ) -> dict[str, object]:
-    expected_version = os.getenv("RBUTA_PRIVACY_NOTICE_VERSION", "1")
+    expected_version = os.getenv("RBUTA_PRIVACY_NOTICE_VERSION", "2")
     if submission.privacy_notice_version != expected_version:
         raise HTTPException(status_code=409, detail="The privacy notice has changed; review and accept the current version.")
     try:
@@ -224,6 +232,25 @@ def current_account(
     session: tuple[dict[str, object], str] = Depends(require_account),
 ) -> dict[str, object]:
     return {"account": session[0]}
+
+
+@app.put("/v1/auth/privacy-notice")
+def accept_privacy_notice(
+    submission: PrivacyNoticeAcceptance,
+    request: Request,
+    session: tuple[dict[str, object], str] = Depends(require_account),
+) -> dict[str, object]:
+    expected_version = os.getenv("RBUTA_PRIVACY_NOTICE_VERSION", "2")
+    if submission.privacy_notice_version != expected_version:
+        raise HTTPException(status_code=409, detail="Review the current privacy notice before accepting it.")
+    if not submission.privacy_notice_accepted:
+        raise HTTPException(status_code=422, detail="The current privacy notice must be accepted.")
+    account = request.app.state.account_repository.accept_privacy_notice(
+        str(session[0]["id"]), expected_version
+    )
+    if account is None:
+        raise HTTPException(status_code=404, detail="Account not found.")
+    return {"account": account}
 
 
 @app.post("/v1/auth/logout", status_code=204)
@@ -822,21 +849,39 @@ def learning_pathway(
     session: tuple[dict[str, object], str] = Depends(require_account),
     library: LibraryService = Depends(get_library_service),
 ) -> dict[str, object]:
-    result = library.search(topic.strip())
+    normalized_topic = topic.strip()
+    result = library.search(normalized_topic)
     progress = request.app.state.account_repository.get_learning_progress(
-        str(session[0]["id"]), topic
+        str(session[0]["id"]), normalized_topic
     )
+    answer = str(result["answer"])
+    sources = result["sources"]
+    notice_current = session[0]["privacy_notice_version"] == os.getenv(
+        "RBUTA_PRIVACY_NOTICE_VERSION", "2"
+    )
+    generation = "retrieval-only; AI disabled, unavailable, or current notice not accepted"
+    gateway: RAGGateway | None = request.app.state.rag_gateway
+    if sources and gateway is not None and notice_current:
+        generated = gateway.answer(
+            normalized_topic,
+            result["results"],
+            str(session[0]["id"]),
+        )
+        if generated is not None:
+            answer = generated.answer
+            sources = generated.citations
+            generation = "AI_systems local RAG; citations validated"
     return {
-        "topic": topic.strip(),
+        "topic": normalized_topic,
         "lesson": {
-            "answer": result["answer"],
-            "confidence": result["confidence"],
-            "sources": result["sources"],
+            "answer": answer,
+            "confidence": "medium" if sources else "low",
+            "sources": sources,
             "as_of": result["as_of"],
             "mode": result["mode"],
         },
         "progress": progress,
-        "generation": "retrieval-only; no LLM used",
+        "generation": generation,
     }
 
 

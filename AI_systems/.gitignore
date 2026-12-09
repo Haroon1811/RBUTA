@@ -1,0 +1,7 @@
+venv/
+.venv/
+__pycache__/
+data/chroma_db/
+data/knowledge.sqlite3
+data/evaluation/results/
+.env

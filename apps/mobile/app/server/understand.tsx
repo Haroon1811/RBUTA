@@ -3,6 +3,7 @@ import { Alert, Pressable, Switch, Text, TextInput, View } from 'react-native';
 
 import { Page, styles } from '../../components/Page';
 import {
+  acceptPrivacyNotice,
   deleteLearnerAccount,
   exportLearnerData,
   fetchLearningPathway,
@@ -51,6 +52,22 @@ export default function UnderstandScreen() {
       setMessage('Signed in.');
     } catch {
       setMessage(registerMode ? 'Could not create the account.' : 'Could not sign in.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function acceptCurrentNotice() {
+    if (!session || !notice || !acceptedNotice) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const account = await acceptPrivacyNotice(session.access_token, notice.version);
+      setSession({ ...session, account });
+      setAcceptedNotice(false);
+      setMessage('Privacy notice accepted.');
+    } catch {
+      setMessage('The privacy notice could not be accepted.');
     } finally {
       setBusy(false);
     }
@@ -179,6 +196,36 @@ export default function UnderstandScreen() {
             <Text style={styles.buttonText}>{busy ? 'Please wait' : registerMode ? 'Create account' : 'Sign in'}</Text>
           </Pressable>
           <Text style={styles.footnote}>The access token is kept in memory on this device and is not saved across app restarts.</Text>
+        </View>
+      ) : session.account.privacy_notice_version !== notice?.version ? (
+        <View style={styles.panel}>
+          <Text style={styles.sectionTitle}>Updated privacy notice</Text>
+          {notice ? (
+            <>
+              <Text style={styles.body}>Privacy notice {notice.version}</Text>
+              <Text style={styles.footnote}>{notice.data_collected.join(' · ')}</Text>
+              <Text style={styles.footnote}>{notice.retention} {notice.account_deletion}</Text>
+              <Text style={styles.footnote}>{notice.shared_library}</Text>
+              <Text style={styles.footnote}>{notice.limitations}</Text>
+              <View style={styles.switchRow}>
+                <Text style={styles.label}>I accept this notice</Text>
+                <Switch value={acceptedNotice} onValueChange={setAcceptedNotice} />
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy || !acceptedNotice}
+                onPress={acceptCurrentNotice}
+                style={[styles.button, (busy || !acceptedNotice) && styles.disabledButton]}
+              >
+                <Text style={styles.buttonText}>{busy ? 'Please wait' : 'Accept notice'}</Text>
+              </Pressable>
+            </>
+          ) : (
+            <Text style={styles.footnote}>The current privacy notice is unavailable.</Text>
+          )}
+          <Pressable accessibilityRole="button" onPress={signOut} style={styles.choice}>
+            <Text style={styles.choiceText}>Sign out</Text>
+          </Pressable>
         </View>
       ) : (
         <>

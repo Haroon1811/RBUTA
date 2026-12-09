@@ -1,0 +1,34 @@
+[
+  {
+    "id": "embedding-purpose",
+    "question": "What does RAG use embeddings for?",
+    "answerable": true,
+    "expected_sources": ["getting-started.md"],
+    "expected_answer_terms": ["embeddings", "similarity"],
+    "reference_answer": "RAG embeds chunks so similar passages can be retrieved for a question."
+  },
+  {
+    "id": "ingestion-stages",
+    "question": "What happens to documents during ingestion?",
+    "answerable": true,
+    "expected_sources": ["getting-started.md"],
+    "expected_answer_terms": ["parse", "chunks", "embeddings", "vector database"],
+    "reference_answer": "Documents are parsed, divided into chunks, embedded, and stored in a vector database."
+  },
+  {
+    "id": "graph-relationship",
+    "question": "What does RAG use, and where does it store vectors?",
+    "answerable": true,
+    "expected_sources": ["getting-started.md"],
+    "expected_answer_terms": ["embeddings", "vector database"],
+    "reference_answer": "The curated graph states that RAG uses embeddings and stores vectors in a vector database."
+  },
+  {
+    "id": "unsupported-wifi-password",
+    "question": "What is the office Wi-Fi password?",
+    "answerable": false,
+    "expected_sources": [],
+    "expected_answer_terms": [],
+    "reference_answer": "The indexed evidence does not provide an office Wi-Fi password."
+  }
+]

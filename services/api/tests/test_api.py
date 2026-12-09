@@ -1,6 +1,12 @@
 import pytest
+import httpx
 from fastapi.testclient import TestClient
 
+import jwt
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+from services.api.ai_gateway import GroundedAnswer, RAGGateway
 from services.api.auth import AccountRepository
 from services.api.build import BuildRepository
 from services.api.library import ExtractedPage, LibraryRepository, LibraryService, SourceDraft, SourceKind
@@ -15,6 +21,7 @@ def account_client(tmp_path, monkeypatch) -> TestClient:
     original_account_repository = app.state.account_repository
     original_build_repository = app.state.build_repository
     original_library_service = app.state.library_service
+    original_rag_gateway = app.state.rag_gateway
     account_path = str(tmp_path / "accounts.sqlite3")
     repository = AccountRepository(account_path)
     build_repository = BuildRepository(account_path)
@@ -22,6 +29,7 @@ def account_client(tmp_path, monkeypatch) -> TestClient:
     app.state.account_repository = repository
     app.state.build_repository = build_repository
     app.state.library_service = LibraryService(library_repository)
+    app.state.rag_gateway = None
     yield TestClient(app)
     repository.close()
     build_repository.close()
@@ -29,6 +37,7 @@ def account_client(tmp_path, monkeypatch) -> TestClient:
     app.state.account_repository = original_account_repository
     app.state.build_repository = original_build_repository
     app.state.library_service = original_library_service
+    app.state.rag_gateway = original_rag_gateway
 
 
 def test_account_registration_requires_current_privacy_notice(account_client: TestClient) -> None:
@@ -60,6 +69,35 @@ def test_account_registration_requires_current_privacy_notice(account_client: Te
     )
     assert authenticated.status_code == 200
     assert authenticated.json()["account"]["id"] == result["account"]["id"]
+
+
+def test_account_must_accept_current_privacy_notice(account_client: TestClient, monkeypatch) -> None:
+    registration = account_client.post(
+        "/v1/auth/register",
+        json={
+            "email": "notice-update@example.org",
+            "password": "long-enough-demo-passphrase",
+            "privacy_notice_version": "test-v1",
+            "privacy_notice_accepted": True,
+        },
+    ).json()
+    headers = {"Authorization": f"Bearer {registration['access_token']}"}
+    monkeypatch.setenv("RBUTA_PRIVACY_NOTICE_VERSION", "test-v2")
+
+    rejected = account_client.put(
+        "/v1/auth/privacy-notice",
+        headers=headers,
+        json={"privacy_notice_version": "test-v1", "privacy_notice_accepted": True},
+    )
+    assert rejected.status_code == 409
+
+    accepted = account_client.put(
+        "/v1/auth/privacy-notice",
+        headers=headers,
+        json={"privacy_notice_version": "test-v2", "privacy_notice_accepted": True},
+    )
+    assert accepted.status_code == 200
+    assert accepted.json()["account"]["privacy_notice_version"] == "test-v2"
 
 
 def test_account_export_logout_and_deletion(account_client: TestClient) -> None:
@@ -180,6 +218,147 @@ def test_learning_pathway_refuses_uncited_progress_and_tracks_cited_topics(
     assert saved.json()["progress"]["topic"] == "market risk"
     exported = account_client.get("/v1/auth/export", headers=headers).json()
     assert exported["learning_progress"][0]["status"] == "completed"
+
+
+def test_learning_pathway_uses_rag_gateway_only_after_cited_retrieval(
+    account_client: TestClient, monkeypatch
+) -> None:
+    registration = account_client.post(
+        "/v1/auth/register",
+        json={
+            "email": "ai-pathway@example.org",
+            "password": "long-enough-demo-passphrase",
+            "privacy_notice_version": "test-v1",
+            "privacy_notice_accepted": True,
+        },
+    ).json()
+    headers = {"Authorization": f"Bearer {registration['access_token']}"}
+
+    class FakeGateway:
+        def __init__(self):
+            self.calls = []
+
+        def answer(self, question, results, account_id):
+            self.calls.append((question, results, account_id))
+            citation = dict(results[0]["citation"])
+            citation["id"] = "S1"
+            return GroundedAnswer("A cited explanation [S1].", [citation])
+
+    gateway = FakeGateway()
+    app.state.rag_gateway = gateway
+    unavailable = account_client.get(
+        "/v1/learn/pathway", params={"topic": "market risk"}, headers=headers
+    ).json()
+    assert unavailable["generation"].startswith("retrieval-only")
+    assert gateway.calls == []
+
+    service = app.state.library_service
+    service.ingest(
+        SourceDraft(
+            source_type=SourceKind.ARTICLE,
+            title="Authorized market risk note",
+            license_name="Local test permission",
+            rights_confirmed=True,
+            language="en",
+        ),
+        [ExtractedPage(None, "Market risk means uncertainty about possible investment outcomes.")],
+    )
+    service.process_all_jobs()
+    monkeypatch.setenv("RBUTA_PRIVACY_NOTICE_VERSION", "test-v2")
+    stale_notice = account_client.get(
+        "/v1/learn/pathway", params={"topic": "market risk"}, headers=headers
+    ).json()
+    assert stale_notice["lesson"]["sources"]
+    assert stale_notice["generation"].startswith("retrieval-only")
+    assert gateway.calls == []
+
+    accepted = account_client.put(
+        "/v1/auth/privacy-notice",
+        headers=headers,
+        json={"privacy_notice_version": "test-v2", "privacy_notice_accepted": True},
+    )
+    assert accepted.status_code == 200
+    generated = account_client.get(
+        "/v1/learn/pathway", params={"topic": "market risk"}, headers=headers
+    ).json()
+
+    assert generated["lesson"]["answer"] == "A cited explanation [S1]."
+    assert generated["lesson"]["sources"][0]["title"] == "Authorized market risk note"
+    assert generated["generation"] == "AI_systems local RAG; citations validated"
+    assert gateway.calls[0][0] == "market risk"
+    assert gateway.calls[0][2] == registration["account"]["id"]
+
+
+def test_ai_gateway_sends_only_retrieved_evidence_with_short_lived_token() -> None:
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    private_key_pem = private_key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    ).decode("utf-8")
+    gateway = RAGGateway(
+        "http://ai:8001",
+        private_key_pem,
+        "https://rbuta.local",
+        "rbuta-ai",
+        "rbuta-learners",
+        "rbuta-ai-1",
+    )
+    result = {
+        "excerpt": "Risk describes uncertainty in outcomes.",
+        "citation": {
+            "title": "Licensed risk note",
+            "source": "manual-source:123",
+            "as_of": "2026-12-09",
+            "mode": "live",
+            "page": 2,
+            "license": "Permission granted",
+            "untrusted_text": True,
+        },
+        "score": 1.0,
+        "retrieval": {"embedding_model": "local"},
+    }
+    response = httpx.Response(
+        200,
+        json={
+            "answer": "Risk describes uncertainty [S1].",
+            "citations": [{"id": "S1", "source": "manual-source:123"}],
+        },
+    )
+
+    with mock.patch("services.api.ai_gateway.httpx.post", return_value=response) as post:
+        answer = gateway.answer("market risk", [result], "account-123")
+
+    assert answer is not None
+    assert answer.answer == "Risk describes uncertainty [S1]."
+    assert answer.citations[0]["source"] == "manual-source:123"
+    request = post.call_args.kwargs
+    assert request["json"] == {
+        "question": "market risk",
+        "evidence": [
+            {
+                "title": "Licensed risk note",
+                "source": "manual-source:123",
+                "text": "Risk describes uncertainty in outcomes.",
+                "as_of": "2026-12-09",
+                "mode": "live",
+                "page": 2,
+                "license": "Permission granted",
+            }
+        ],
+    }
+    token = request["headers"]["Authorization"].removeprefix("Bearer ")
+    claims = jwt.decode(
+        token,
+        private_key.public_key(),
+        algorithms=["RS256"],
+        issuer="https://rbuta.local",
+        audience="rbuta-ai",
+    )
+    assert claims["sub"] == "account-123"
+    assert claims["tid"] == "rbuta-learners"
+    assert claims["groups"] == ["learner", "rbuta-ai-gateway"]
+    assert claims["exp"] - claims["iat"] == 60
 
 
 def test_health_and_synthetic_market_provenance() -> None:

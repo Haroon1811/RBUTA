@@ -1,0 +1,25 @@
+{
+  "name": "general",
+  "chunk_size": 900,
+  "chunk_overlap": 150,
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "embedding_revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "generation_model": "google/flan-t5-small",
+  "generation_revision": "0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab",
+  "generation_max_new_tokens": 128,
+  "top_k": 4,
+  "graph_facts": "data/knowledge_base/graph_facts.json",
+  "evaluation_dataset": "data/evaluation/rag_eval.json",
+  "domain_instruction": "",
+  "required_metadata": [],
+  "adapter_modules": [],
+  "filterable_metadata_fields": ["domain", "file_type", "document_type", "author", "created_at"],
+  "allowed_entity_types": [],
+  "allowed_predicates": [],
+  "enforce_acl": false,
+  "evaluation_gates": {
+    "mean_source_recall": 0.8,
+    "citation_validation_rate": 1.0,
+    "abstention_accuracy": 1.0
+  }
+}

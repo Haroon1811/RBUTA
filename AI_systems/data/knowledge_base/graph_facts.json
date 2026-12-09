@@ -1,0 +1,28 @@
+{
+  "entities": [
+    {"name": "RAG", "type": "concept"},
+    {"name": "embeddings", "type": "technique"},
+    {"name": "vector database", "type": "component"},
+    {"name": "language model", "type": "component"}
+  ],
+  "relationships": [
+    {
+      "source": "RAG",
+      "predicate": "USES",
+      "target": "embeddings",
+      "document": "getting-started.md"
+    },
+    {
+      "source": "RAG",
+      "predicate": "STORES_VECTORS_IN",
+      "target": "vector database",
+      "document": "getting-started.md"
+    },
+    {
+      "source": "RAG",
+      "predicate": "AUGMENTS",
+      "target": "language model",
+      "document": "getting-started.md"
+    }
+  ]
+}
