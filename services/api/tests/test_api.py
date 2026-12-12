@@ -1,3 +1,5 @@
+from unittest import mock
+
 import pytest
 import httpx
 from fastapi.testclient import TestClient
@@ -324,6 +326,7 @@ def test_ai_gateway_sends_only_retrieved_evidence_with_short_lived_token() -> No
             "answer": "Risk describes uncertainty [S1].",
             "citations": [{"id": "S1", "source": "manual-source:123"}],
         },
+        request=httpx.Request("POST", "http://ai:8001/v1/answer"),
     )
 
     with mock.patch("services.api.ai_gateway.httpx.post", return_value=response) as post:

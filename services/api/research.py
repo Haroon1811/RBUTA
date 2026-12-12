@@ -662,11 +662,11 @@ class DailyResearchService:
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "publication_status": "blocked" if block_reasons else "published",
             "publication_block_reasons": block_reasons,
-            "mode": "sample"
+            "mode": "unavailable"
+            if not latest
+            else "sample"
             if any(citation["mode"] == "sample" for citation in citations)
-            else "live"
-            if latest
-            else "unavailable",
+            else "live",
             "data_as_of": data_as_of.isoformat() if data_as_of else None,
             "latest_observation_date": latest_observation_date.isoformat()
             if latest_observation_date
