@@ -84,12 +84,14 @@ class OpenTelemetryEventSink:
         meter: Any = None,
     ):
         self.logger = logger or logging.getLogger("rag.events")
+        self._trace_api = None
         try:
             from opentelemetry import metrics, trace
         except ImportError:
             self.tracer = tracer
             self.meter = meter
         else:
+            self._trace_api = trace
             self.tracer = tracer or trace.get_tracer("rag")
             self.meter = meter or metrics.get_meter("rag")
         self._event_counter = (
@@ -127,8 +129,8 @@ class OpenTelemetryEventSink:
                     self._latency_histogram.record(
                         float(duration), {"event": event_name, "operation": field}
                     )
-        if self.tracer is not None:
-            span = self.tracer.get_current_span()
+        if self.tracer is not None and self._trace_api is not None:
+            span = self._trace_api.get_current_span()
             if span.is_recording():
                 span.add_event(event_name, safe)
 

@@ -16,7 +16,7 @@ from rag.model_runtime import (
 from rag.profiles import DEFAULT_GENERATION_REVISION
 
 
-DEFAULT_GENERATION_MODEL = "google/flan-t5-small"
+DEFAULT_GENERATION_MODEL = "Qwen/Qwen3-0.6B"
 ABSTENTION = "I could not find this in the provided evidence."
 CITATION_FAILURE = "I could not verify this answer with a valid source citation."
 _GENERATOR_LOAD_LOCK = RLock()
@@ -33,10 +33,11 @@ def _cached_generator(model_name: str, revision: str, device: str) -> Any:
 
     configure_torch_runtime()
     return pipeline(
-        "text2text-generation",
+        "text-generation",
         model=model_name,
         revision=revision,
         device=transformers_device(device),
+        model_kwargs={"dtype": "auto"},
     )
 
 
@@ -62,7 +63,11 @@ def run_generation(
     check_cancelled(cancellation_event)
     with cancellable_semaphore(_GENERATION_SEMAPHORE, cancellation_event):
         check_cancelled(cancellation_event)
-        options = {"max_new_tokens": max_new_tokens, "do_sample": False}
+        options = {
+            "max_new_tokens": max_new_tokens,
+            "do_sample": False,
+            "return_full_text": False,
+        }
         if cancellation_event is not None:
             try:
                 from transformers import StoppingCriteria, StoppingCriteriaList
@@ -118,6 +123,27 @@ def _format_metadata(metadata: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _format_generation_prompt(
+    tokenizer: Any,
+    instruction: str,
+    evidence_parts: list[str],
+    question: str,
+) -> str:
+    evidence = "\n\n".join(evidence_parts)
+    user_content = f"Evidence:\n{evidence}\n\nQuestion: {question}"
+    apply_chat_template = getattr(tokenizer, "apply_chat_template", None)
+    if callable(apply_chat_template):
+        return apply_chat_template(
+            [
+                {"role": "system", "content": instruction},
+                {"role": "user", "content": user_content},
+            ],
+            tokenize=False,
+            add_generation_prompt=True,
+        )
+    return f"{instruction}\n\n{user_content}\n\nAnswer:"
+
+
 def generate_answer(
     question: str,
     matches: list[dict[str, Any]],
@@ -165,8 +191,12 @@ def generate_answer(
         evidence_parts.append(
             f"[{evidence_type} {source_id}] Source: {source}{metadata_block}\n{body}"
         )
-        context = "\n\n".join(evidence_parts)
-        prompt = f"{instruction}\n\nEvidence:\n{context}\n\nQuestion: {question}\nAnswer:"
+        prompt = _format_generation_prompt(
+            generator.tokenizer,
+            instruction,
+            evidence_parts,
+            question,
+        )
         token_count = len(generator.tokenizer(prompt, truncation=False)["input_ids"])
         if token_count > max_input_tokens:
             evidence_parts.pop()
@@ -176,8 +206,12 @@ def generate_answer(
     if not evidence_parts:
         return "The retrieved evidence is too long for the generation model's input window.", []
 
-    context = "\n\n".join(evidence_parts)
-    prompt = f"{instruction}\n\nEvidence:\n{context}\n\nQuestion: {question}\nAnswer:"
+    prompt = _format_generation_prompt(
+        generator.tokenizer,
+        instruction,
+        evidence_parts,
+        question,
+    )
     result = run_generation(generator, prompt, max_new_tokens, cancellation_event)
     citations = [
         {"id": source_id, "source": source}

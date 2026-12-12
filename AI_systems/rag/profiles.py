@@ -10,7 +10,7 @@ DEFAULT_PROFILE_PATH = PROJECT_ROOT / "profiles" / "general.json"
 DEFAULT_GRAPH_FACTS_PATH = PROJECT_ROOT / "data" / "knowledge_base" / "graph_facts.json"
 DEFAULT_EVALUATION_DATASET = PROJECT_ROOT / "data" / "evaluation" / "rag_eval.json"
 DEFAULT_EMBEDDING_REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
-DEFAULT_GENERATION_REVISION = "0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab"
+DEFAULT_GENERATION_REVISION = "c1899de289a04d12100db370d81485cdf75e47ca"
 DEFAULT_GENERATION_MAX_NEW_TOKENS = 128
 
 
@@ -169,7 +169,9 @@ def load_profile(path: Path = DEFAULT_PROFILE_PATH) -> RAGProfile:
             "embedding_model", "sentence-transformers/all-MiniLM-L6-v2"
         ),
         embedding_revision=values.get("embedding_revision", DEFAULT_EMBEDDING_REVISION),
-        generation_model=values.get("generation_model", "google/flan-t5-small"),
+        generation_model=values.get(
+            "generation_model", "Qwen/Qwen3-0.6B"
+        ),
         generation_revision=values.get("generation_revision", DEFAULT_GENERATION_REVISION),
         generation_max_new_tokens=generation_max_new_tokens,
         top_k=top_k,

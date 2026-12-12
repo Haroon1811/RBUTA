@@ -433,7 +433,13 @@ class AuthenticatedAPITests(unittest.TestCase):
     def test_http_boundary_maps_unavailable_backend_to_retryable_503(self):
         service = SimpleNamespace(backends=object())
         app = self.make_limited_app(service)
-        with mock.patch("rag.api.readiness_report", return_value={"status": "not_ready"}):
+        with mock.patch(
+            "rag.api.readiness_report",
+            side_effect=[
+                {"status": "ready", "checks": {"models": "ready"}},
+                {"status": "not_ready"},
+            ],
+        ):
             with TestClient(app) as client:
                 response = client.post("/v1/query", json={"question": "Question"})
 
