@@ -1,7 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 
-import { setApiBase } from './api';
+import {
+  setApiBase,
+  type OfficialCurriculumUpdate,
+  type OfficialCurriculumUpdateFeed,
+} from './api';
 import { INITIAL_CASH, type PaperState } from './paper';
 
 const STORAGE_KEY = 'rbuta.local.v1';
@@ -39,6 +43,9 @@ export type LocalState = {
   goals: Goal[];
   activityDays: string[];
   apiUrl: string;
+  curriculumUpdates: OfficialCurriculumUpdate[];
+  curriculumUpdatesSyncedAt: string | null;
+  curriculumUpdateSources: OfficialCurriculumUpdateFeed['sources'];
 };
 
 export const defaultState = (): LocalState => ({
@@ -49,12 +56,20 @@ export const defaultState = (): LocalState => ({
   goals: [],
   activityDays: [],
   apiUrl: process.env.EXPO_PUBLIC_API_URL ?? '',
+  curriculumUpdates: [],
+  curriculumUpdatesSyncedAt: null,
+  curriculumUpdateSources: [],
 });
 
 type StoreValue = {
   state: LocalState;
   ready: boolean;
   update: (mutate: (previous: LocalState) => LocalState) => void;
+  setCurriculumUpdates: (
+    updates: OfficialCurriculumUpdate[],
+    syncedAt: string | null,
+    sources: OfficialCurriculumUpdateFeed['sources'],
+  ) => void;
   reset: () => void;
 };
 
@@ -97,8 +112,23 @@ export function StoreProvider({ children }: PropsWithChildren) {
   }, []);
 
   const reset = useCallback(() => setState(defaultState()), []);
+  const setCurriculumUpdates = useCallback((
+    updates: OfficialCurriculumUpdate[],
+    syncedAt: string | null,
+    sources: OfficialCurriculumUpdateFeed['sources'],
+  ) => {
+    setState((previous) => ({
+      ...previous,
+      curriculumUpdates: updates,
+      curriculumUpdatesSyncedAt: syncedAt,
+      curriculumUpdateSources: sources,
+    }));
+  }, []);
 
-  const value = useMemo(() => ({ state, ready, update, reset }), [state, ready, update, reset]);
+  const value = useMemo(
+    () => ({ state, ready, update, setCurriculumUpdates, reset }),
+    [state, ready, update, setCurriculumUpdates, reset],
+  );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 

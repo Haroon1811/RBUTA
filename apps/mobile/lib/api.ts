@@ -128,6 +128,25 @@ export type LearningProgress = {
   updated_at: string;
 };
 
+export type OfficialCurriculumUpdate = {
+  id: string;
+  authority: 'RBI' | 'SEBI' | 'NISM';
+  title: string;
+  source_url: string;
+  published_at: string | null;
+  listing_url: string;
+  fetched_at: string;
+};
+
+export type OfficialCurriculumUpdateFeed = {
+  updates: OfficialCurriculumUpdate[];
+  synced_at: string | null;
+  sources: Array<{ authority: 'RBI' | 'SEBI' | 'NISM'; synced_at: string | null; error: string | null }>;
+  mode: 'live' | 'unavailable';
+  source: string;
+  content_notice: string;
+};
+
 export type BuildPortfolio = {
   id: string;
   name: string;
@@ -358,12 +377,91 @@ export async function loginLearner(email: string, password: string): Promise<Aut
   return (await response.json()) as AuthResult;
 }
 
-export async function fetchLearningPathway(token: string, topic: string): Promise<LearningPathway> {
-  const response = await fetch(`${apiBase}/v1/learn/pathway?topic=${encodeURIComponent(topic)}`, {
+export async function fetchLearningPathway(
+  token: string,
+  topic: string,
+  newsOnly = false,
+): Promise<LearningPathway> {
+  const query = new URLSearchParams({ topic, news_only: String(newsOnly) });
+  const response = await fetch(`${apiBase}/v1/learn/pathway?${query.toString()}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) throw new Error('Learning pathway is unavailable');
   return (await response.json()) as LearningPathway;
+}
+
+function isOfficialSourceUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' &&
+      ['www.rbi.org.in', 'www.sebi.gov.in', 'www.nism.ac.in'].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function isOfficialCurriculumUpdate(value: unknown): value is OfficialCurriculumUpdate {
+  if (typeof value !== 'object' || value === null) return false;
+  if (
+    !('id' in value) ||
+    !('authority' in value) ||
+    !('title' in value) ||
+    !('source_url' in value) ||
+    !('published_at' in value) ||
+    !('listing_url' in value) ||
+    !('fetched_at' in value)
+  ) {
+    return false;
+  }
+  return (
+    typeof value.id === 'string' &&
+    (value.authority === 'RBI' || value.authority === 'SEBI' || value.authority === 'NISM') &&
+    typeof value.title === 'string' &&
+    value.title.trim().length > 0 &&
+    isOfficialSourceUrl(value.source_url) &&
+    (typeof value.published_at === 'string' || value.published_at === null) &&
+    isOfficialSourceUrl(value.listing_url) &&
+    typeof value.fetched_at === 'string'
+  );
+}
+
+function isCurriculumSourceStatus(
+  value: unknown,
+): value is OfficialCurriculumUpdateFeed['sources'][number] {
+  if (typeof value !== 'object' || value === null) return false;
+  if (!('authority' in value) || !('synced_at' in value) || !('error' in value)) return false;
+  return (
+    (value.authority === 'RBI' || value.authority === 'SEBI' || value.authority === 'NISM') &&
+    (typeof value.synced_at === 'string' || value.synced_at === null) &&
+    (typeof value.error === 'string' || value.error === null)
+  );
+}
+
+export async function fetchOfficialCurriculumUpdates(limit = 40): Promise<OfficialCurriculumUpdateFeed> {
+  const response = await fetch(`${apiBase}/v1/curriculum/updates?limit=${limit}`);
+  if (!response.ok) throw new Error('Official curriculum updates are unavailable');
+  const result = (await response.json()) as Partial<OfficialCurriculumUpdateFeed>;
+  if (
+    !Array.isArray(result.updates) ||
+    !result.updates.every(isOfficialCurriculumUpdate) ||
+    (result.mode !== 'live' && result.mode !== 'unavailable') ||
+    !Array.isArray(result.sources) ||
+    !result.sources.every(isCurriculumSourceStatus) ||
+    (result.synced_at !== null && typeof result.synced_at !== 'string') ||
+    typeof result.source !== 'string' ||
+    typeof result.content_notice !== 'string'
+  ) {
+    throw new Error('Official curriculum updates failed provenance checks');
+  }
+  return {
+    updates: result.updates,
+    synced_at: result.synced_at,
+    sources: result.sources,
+    mode: result.mode,
+    source: result.source,
+    content_notice: result.content_notice,
+  };
 }
 
 export async function fetchLearningProgress(token: string): Promise<LearningProgress[]> {

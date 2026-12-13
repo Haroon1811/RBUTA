@@ -791,6 +791,12 @@ class LibraryService:
             if result.value is not None
             for hit in result.value
         ]
+        if source_type:
+            hits = [
+                hit
+                for hit in hits
+                if hit["citation"]["source_type"] == source_type.value
+            ]
         if not hits:
             return {
                 "answer": "I don't have a reliable source for this.",

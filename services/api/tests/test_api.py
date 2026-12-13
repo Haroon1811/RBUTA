@@ -222,6 +222,59 @@ def test_learning_pathway_refuses_uncited_progress_and_tracks_cited_topics(
     assert exported["learning_progress"][0]["status"] == "completed"
 
 
+def test_news_only_learning_pathway_filters_to_news_articles(account_client: TestClient) -> None:
+    registration = account_client.post(
+        "/v1/auth/register",
+        json={
+            "email": "news-pathway@example.org",
+            "password": "long-enough-demo-passphrase",
+            "privacy_notice_version": "test-v1",
+            "privacy_notice_accepted": True,
+        },
+    ).json()
+    headers = {"Authorization": f"Bearer {registration['access_token']}"}
+    service = app.state.library_service
+    phrase = "A historical bond market report records a sudden yield change."
+    for source_type, title, trust_level in (
+        (SourceKind.ARTICLE, "Historical news report", "news"),
+        (SourceKind.ARTICLE, "Educational article", "educational"),
+        (SourceKind.BOOK, "News-marked book", "news"),
+    ):
+        service.ingest(
+            SourceDraft(
+                source_type=source_type,
+                title=title,
+                license_name="Local test permission",
+                rights_confirmed=True,
+                language="en",
+                trust_level=trust_level,
+            ),
+            [ExtractedPage(None, phrase)],
+        )
+    service.process_all_jobs()
+
+    news_only = account_client.get(
+        "/v1/learn/pathway",
+        params={"topic": "historical bond market yield", "news_only": "true"},
+        headers=headers,
+    )
+    all_sources = account_client.get(
+        "/v1/learn/pathway",
+        params={"topic": "historical bond market yield"},
+        headers=headers,
+    )
+
+    assert news_only.status_code == 200
+    assert [source["title"] for source in news_only.json()["lesson"]["sources"]] == [
+        "Historical news report"
+    ]
+    assert {source["title"] for source in all_sources.json()["lesson"]["sources"]} == {
+        "Historical news report",
+        "Educational article",
+        "News-marked book",
+    }
+
+
 def test_learning_pathway_uses_rag_gateway_only_after_cited_retrieval(
     account_client: TestClient, monkeypatch
 ) -> None:

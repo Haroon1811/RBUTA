@@ -1,6 +1,6 @@
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 
 import { Page, styles } from '../../components/Page';
 import { allLessons, findLesson } from '../../lib/curriculum';
@@ -16,6 +16,16 @@ function LessonView({ id }: { id: string }) {
   const lesson = findLesson(id);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [sourceError, setSourceError] = useState<string | null>(null);
+
+  async function openSource(url: string) {
+    try {
+      await Linking.openURL(url);
+      setSourceError(null);
+    } catch (error) {
+      setSourceError(error instanceof Error ? `Could not open source: ${error.message}` : 'Could not open source.');
+    }
+  }
 
   if (!lesson) {
     return <Page title="Lesson" eyebrow="NOT FOUND"><Text style={styles.body}>This lesson does not exist.</Text></Page>;
@@ -53,6 +63,27 @@ function LessonView({ id }: { id: string }) {
         <View style={[styles.panel, styles.researchPassage]}>
           <Text style={styles.label}>TRY IT</Text>
           <Text style={styles.body}>{lesson.practice}</Text>
+        </View>
+      ) : null}
+      {lesson.sources?.length ? (
+        <View style={styles.panel}>
+          <Text style={styles.sectionTitle}>Sources & further reading</Text>
+          <Text style={styles.footnote}>Summaries are written by Rbuta. Open the original source for its full context; linked books are not hosted in this app.</Text>
+          {lesson.sources.map((source) => (
+            <Pressable
+              key={source.url}
+              accessibilityRole="link"
+              onPress={() => { void openSource(source.url); }}
+              style={styles.citation}
+            >
+              {source.kind === 'book' ? <Text style={styles.label}>HISTORICAL BOOK · CHECK LOCAL COPYRIGHT STATUS</Text> : null}
+              <Text style={styles.rowTitle}>{source.title}</Text>
+              <Text style={styles.footnote}>{source.publisher}</Text>
+              <Text style={styles.footnote}>{source.note}</Text>
+              <Text style={styles.footnote}>{source.url}</Text>
+            </Pressable>
+          ))}
+          {sourceError ? <Text accessibilityRole="alert" style={styles.message}>{sourceError}</Text> : null}
         </View>
       ) : null}
 

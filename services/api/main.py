@@ -34,6 +34,10 @@ from services.api.calculator import (
     retirement_corpus_target,
     sip_future_value,
 )
+from services.api.curriculum_updates import (
+    CurriculumUpdateRepository,
+    CurriculumUpdateService,
+)
 from services.api.history import history_response
 from services.api.integrations import DataMode, IntegrationStatus
 from services.api.library import (
@@ -71,6 +75,9 @@ app.state.rag_gateway = RAGGateway.from_environment()
 database_path = os.getenv("RBUTA_LIBRARY_DB", "./data/rbuta.sqlite3")
 app.state.library_service = LibraryService(
     LibraryRepository(database_path)
+)
+app.state.curriculum_update_service = CurriculumUpdateService(
+    CurriculumUpdateRepository(database_path)
 )
 if os.getenv("RBUTA_LIBRARY_SEED_SAMPLE", "true").lower() == "true":
     seed_starter_library(app.state.library_service)
@@ -407,6 +414,10 @@ def get_library_service(request: Request) -> LibraryService:
     return request.app.state.library_service
 
 
+def get_curriculum_update_service(request: Request) -> CurriculumUpdateService:
+    return request.app.state.curriculum_update_service
+
+
 def get_research_service(request: Request) -> DailyResearchService:
     return request.app.state.research_service
 
@@ -419,6 +430,16 @@ def require_library_admin(
         raise HTTPException(status_code=503, detail="Manual library intake is not configured.")
     if token is None or not hmac.compare_digest(token, expected):
         raise HTTPException(status_code=401, detail="Invalid library admin token.")
+
+
+def require_curriculum_sync_admin(
+    token: str | None = Header(default=None, alias="X-Library-Admin-Token"),
+) -> None:
+    expected = os.getenv("RBUTA_LIBRARY_ADMIN_TOKEN")
+    if not expected:
+        raise HTTPException(status_code=503, detail="Official curriculum sync is not configured.")
+    if token is None or not hmac.compare_digest(token, expected):
+        raise HTTPException(status_code=401, detail="Invalid curriculum sync token.")
 
 
 def _source_draft(
@@ -797,6 +818,25 @@ def search_library(
     )
 
 
+@app.get("/v1/curriculum/updates")
+def curriculum_updates(
+    limit: int = Query(default=40, ge=1, le=100),
+    service: CurriculumUpdateService = Depends(get_curriculum_update_service),
+) -> dict[str, object]:
+    return service.feed(limit)
+
+
+@app.post("/v1/curriculum/updates/sync")
+def sync_curriculum_updates(
+    _: None = Depends(require_curriculum_sync_admin),
+    service: CurriculumUpdateService = Depends(get_curriculum_update_service),
+) -> dict[str, object]:
+    try:
+        return service.sync()
+    except RuntimeError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
+
+
 @app.post("/v1/research/daily/generate")
 def generate_daily_research(
     _: None = Depends(require_library_admin),
@@ -846,11 +886,16 @@ def learn(lang: Literal["en", "hi"] = "en") -> dict[str, object]:
 def learning_pathway(
     request: Request,
     topic: str = Query(min_length=2, max_length=100),
+    news_only: bool = False,
     session: tuple[dict[str, object], str] = Depends(require_account),
     library: LibraryService = Depends(get_library_service),
 ) -> dict[str, object]:
     normalized_topic = topic.strip()
-    result = library.search(normalized_topic)
+    result = library.search(
+        normalized_topic,
+        SourceKind.ARTICLE if news_only else None,
+        trust_level="news" if news_only else None,
+    )
     progress = request.app.state.account_repository.get_learning_progress(
         str(session[0]["id"]), normalized_topic
     )

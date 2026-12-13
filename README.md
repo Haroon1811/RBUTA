@@ -6,10 +6,12 @@ Rbuta is a personal learning app for markets and trading. The Android app is off
 
 ## Architecture
 
-- `apps/mobile` — Expo / React Native app (Expo Router). Tabs: **Learn**, **Charts**, **Trade**, **Tools**, **Me**. On-device logic lives in `lib/`: `curriculum.ts` (lessons, quizzes, glossary), `market.ts` (seeded simulator for fictional instruments, indicators, backtests), `paper.ts` (order engine and charge model), `finance.ts` (calculators), and `store.tsx` (AsyncStorage persistence). Server-backed screens live under `app/server/` and `app/admin-library.tsx` and are reached from **Me → Settings**.
+- `apps/mobile` — Expo / React Native app (Expo Router). Tabs: **Learn**, **Charts**, **Trade**, **Tools**, **Me**. On-device logic lives in `lib/`: `curriculum.ts` (lessons, quizzes, glossary, and linked historical case studies), `market.ts` (seeded simulator for fictional instruments, indicators, backtests), `paper.ts` (order engine and charge model), `finance.ts` (calculators), and `store.tsx` (AsyncStorage persistence). Server-backed screens live under `app/server/` and `app/admin-library.tsx` and are reached from **Me → Settings**.
 - `services/api` — optional FastAPI service with SQLite storage (library, research, accounts, Build).
 - `AI_systems` — optional self-hosted RAG service using pinned local embedding/generation models, with its own API and operational controls. For Rbuta learning, it receives only excerpts already retrieved from the rights-gated Rbuta library; model generation runs locally and is disabled in the default deployment. See [the AI integration runbook](docs/runbooks/ai-rag-integration.md).
 - `.github/workflows/android-apk.yml` — signed release APK on `v*` tags; `ci.yml` runs Python tests, evals, and the mobile typecheck.
+
+The offline learning path is organized into Beginner, Intermediate, Advanced, and Graduate stages. Graduate lessons introduce quantitative finance, Indian financial institutions, corporate finance, portfolio management, fixed income, risk, and an applied research capstone. This is a Rbuta-authored, master's-inspired self-study curriculum, not an accredited degree or an institute's official syllabus.
 
 Phase 2 adds rights-gated manual library intake through `DocumentSource` and `TranscriptSource`, plus citation-bearing excerpt search. Phase 3 adds a deterministic daily research pipeline, RAG-grounded educational context, and publication gates. Phase 1 market history remains synthetic and stale, so reports are drafts unless fresh validated data and all gates are configured. No brokerage, real-money trading, paid AI keys, or live market data are used.
 
@@ -39,6 +41,10 @@ See [docs/runbooks/local-container.md](docs/runbooks/local-container.md) for the
 
 See [demos/phase-8.md](demos/phase-8.md) for dependency-free readiness probes and integrity-checked SQLite backup/restore.
 
+The historical case-study sources, attribution, and data-use boundaries are listed in [docs/integrations/historical-research-cases.md](docs/integrations/historical-research-cases.md).
+
+Official circular listing updates, offline caching, supported sources, and the refresh schedule are documented in [the curriculum updates runbook](docs/runbooks/curriculum-updates.md).
+
 The mobile app needs no server. To use server features in development, start Expo with `EXPO_PUBLIC_API_URL` set to the API's reachable base URL, or enter it in **Me → Settings**. For a physical device, use the development machine's LAN address instead of `localhost`.
 
 ## Android APK
@@ -48,6 +54,7 @@ Push a `v*` tag (for example `v1.0.0`) to build a signed release APK and attach 
 ## Safety and scope
 
 - Market numbers in the API come from its validated synthetic fixture, and each response includes a source and as-of date. The mobile app's charts and paper trading use a separate on-device simulator of clearly fictional instruments; neither is real market data.
+- The curriculum includes Rbuta-authored summaries of selected historical market episodes and published strategy research, with links to the original sources. Rbuta does not copy or redistribute those sources or their datasets; public availability does not imply a redistribution license. The app's simulator and backtests remain synthetic.
 - Learning responses fail closed with “I don't have a reliable source” when no retrieved, cited source is available.
 - Calculations are deterministic code, clearly illustrative, and do not recommend actions.
 - History retains raw OHLC and a separately adjusted series. Synthetic split, bonus, dividend, and merger events are applied by code, with quality checks for duplicates, chronology, monthly gaps, OHLC bounds, positive prices, and as-of dates.

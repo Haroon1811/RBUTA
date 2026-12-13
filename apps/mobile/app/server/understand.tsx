@@ -26,9 +26,11 @@ export default function UnderstandScreen() {
   const [deletePassword, setDeletePassword] = useState('');
   const [acceptedNotice, setAcceptedNotice] = useState(false);
   const [registerMode, setRegisterMode] = useState(true);
+  const [newsOnly, setNewsOnly] = useState(false);
   const { session, setSession } = useSession();
   const [topic, setTopic] = useState('');
   const [pathway, setPathway] = useState<LearningPathway | null>(null);
+  const [pathwayNewsOnly, setPathwayNewsOnly] = useState(false);
   const [progress, setProgress] = useState<LearningProgress[]>([]);
   const [exportText, setExportText] = useState('');
   const [message, setMessage] = useState('');
@@ -78,7 +80,9 @@ export default function UnderstandScreen() {
     setBusy(true);
     setMessage('');
     try {
-      setPathway(await fetchLearningPathway(session.access_token, topic.trim()));
+      const result = await fetchLearningPathway(session.access_token, topic.trim(), newsOnly);
+      setPathway(result);
+      setPathwayNewsOnly(newsOnly);
     } catch {
       setMessage('The lesson could not be loaded.');
     } finally {
@@ -92,7 +96,7 @@ export default function UnderstandScreen() {
     try {
       await updateLearningProgress(session.access_token, pathway.topic, status);
       setProgress(await fetchLearningProgress(session.access_token));
-      setPathway(await fetchLearningPathway(session.access_token, pathway.topic));
+      setPathway(await fetchLearningPathway(session.access_token, pathway.topic, pathwayNewsOnly));
       setMessage(status === 'completed' ? 'Lesson marked complete.' : 'Progress saved.');
     } catch {
       setMessage('Progress could not be saved without a cited lesson.');
@@ -233,8 +237,19 @@ export default function UnderstandScreen() {
             <Text style={styles.label}>{session.account.email}</Text>
             <Text style={styles.sectionTitle}>Find a cited lesson</Text>
             <TextInput placeholder="Topic, for example market risk" value={topic} onChangeText={setTopic} style={styles.input} />
+            <View style={styles.segmentRow}>
+              <Text style={styles.body}>Search historical news articles only</Text>
+              <Switch
+                accessibilityLabel="Search historical news articles only"
+                value={newsOnly}
+                onValueChange={setNewsOnly}
+              />
+            </View>
+            <Text style={styles.footnote}>
+              Searches only rights-cleared articles added to the library and marked as news. No live news provider is connected.
+            </Text>
             <Pressable accessibilityRole="button" disabled={busy || topic.trim().length < 2} onPress={loadPathway} style={[styles.button, (busy || topic.trim().length < 2) && styles.disabledButton]}>
-              <Text style={styles.buttonText}>Find lesson</Text>
+              <Text style={styles.buttonText}>{newsOnly ? 'Search historical news' : 'Find lesson'}</Text>
             </Pressable>
             {pathway ? (
               <View style={styles.lessonBlock}>
